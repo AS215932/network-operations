@@ -1,0 +1,28 @@
+---
+- name: Install chrony on rtr for honeynet time sync
+  ansible.builtin.apt:
+    name: chrony
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Render rtr chrony allow for the honeynet /64
+  ansible.builtin.template:
+    src: chrony-rtr.conf.j2
+    dest: /etc/chrony/conf.d/honeynet.conf
+    mode: "0644"
+  notify: restart chrony
+
+- name: Enable chrony on rtr
+  ansible.builtin.systemd:
+    name: chrony
+    enabled: true
+    state: started
+
+- name: Install emergency kill-switch script on rtr
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../scripts/honeynet-kill-switch.sh"
+    dest: /usr/local/sbin/honeynet-kill-switch.sh
+    owner: root
+    group: root
+    mode: "0755"

@@ -1,0 +1,9 @@
+---
+galaxy_info:
+  role_name: honeynet
+  author: AS215932
+  description: Phase 1 research honeynet (isolated honey VM + rtr containment)
+  license: MIT
+  min_ansible_version: "2.14"
+
+dependencies: []

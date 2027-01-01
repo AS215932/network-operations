@@ -1,0 +1,24 @@
+# /etc/systemd/system/honeynet-decoys.service — managed by roles/honeynet
+[Unit]
+Description=AS215932 honeynet listen-only decoys
+After=network-online.target honeynet-persona-addrs.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile={{ honeynet_root }}/decoys.env
+ExecStart=/usr/bin/python3 {{ honeynet_root }}/honeynet_decoys.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ honeynet_log_dir }} {{ honeynet_data_dir }}
+PrivateTmp=true
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+MemoryMax=512M
+TasksMax=256
+
+[Install]
+WantedBy=multi-user.target

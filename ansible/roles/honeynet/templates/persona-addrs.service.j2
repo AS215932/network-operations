@@ -1,0 +1,15 @@
+# /etc/systemd/system/honeynet-persona-addrs.service — managed by roles/honeynet
+[Unit]
+Description=Assign honeynet persona IPv6 addresses
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+{% for p in honeynet_personas %}
+ExecStart=/sbin/ip -6 addr replace {{ p.address }}/128 dev enX0
+{% endfor %}
+
+[Install]
+WantedBy=multi-user.target

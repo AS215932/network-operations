@@ -1,0 +1,9 @@
+---
+- name: Validate honeynet inputs and render review artifacts
+  ansible.builtin.import_tasks: validate.yml
+  tags: [validate, diff, apply]
+
+- name: Apply honeynet role
+  ansible.builtin.import_tasks: apply.yml
+  when: honeynet_apply | bool
+  tags: [apply]

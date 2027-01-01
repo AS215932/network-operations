@@ -1,0 +1,32 @@
+---
+honeynet_apply: false
+honeynet_generated_dir: "{{ playbook_dir }}/../generated"
+
+honeynet_root: /opt/honeynet
+honeynet_log_dir: /var/log/honeynet
+honeynet_data_dir: /var/lib/honeynet
+honeynet_nft_include_dir: /etc/nftables.d
+honeynet_nft_file: "{{ honeynet_nft_include_dir }}/50-honeynet.nft"
+
+honeynet_mgmt_address: "{{ peers.honey.ipv6 }}"
+honeynet_rtr_gateway: "{{ honeynet_rtr_address }}"
+honeynet_log_address: "{{ peers.log.ipv6 }}"
+honeynet_dns_resolver: "{{ peers.rtr.ipv6 }}"
+honeynet_bootstrap_egress: false
+honeynet_canarytokens_enabled: false
+honeynet_health_port: 9101
+
+honeynet_image_cowrie: "cowrie/cowrie:2.6.1"
+honeynet_image_beelzebub: "ghcr.io/beelzebub-labs/beelzebub:v3.0.1"
+
+honeynet_personas: []
+honeynet_canary_base: "https://canary.lab.as215932.net/c"
+
+# Placeholder canary tokens — never real credentials. Rotate on deploy.
+honeynet_canary_tokens:
+  env_aws: "CANARY_AWS_KEY_PLACEHOLDER_web01_env"
+  git_aws: "CANARY_AWS_KEY_PLACEHOLDER_web01_git"
+  backup: "CANARY_TOKEN_PLACEHOLDER_web01_backup"
+  jump_key: "CANARY_TOKEN_PLACEHOLDER_noc_jump"
+  openai: "sk-canary-PLACEHOLDER-ai-gw-openai"
+  mcp: "CANARY_TOKEN_PLACEHOLDER_ai_gw_mcp"

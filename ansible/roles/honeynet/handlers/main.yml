@@ -1,0 +1,24 @@
+---
+- name: reload honeynet nft table
+  ansible.builtin.command: "nft -f {{ honeynet_nft_file }}"
+  changed_when: true
+
+- name: restart honeynet decoys
+  ansible.builtin.systemd:
+    name: honeynet-decoys
+    state: restarted
+
+- name: restart honeynet compose
+  ansible.builtin.systemd:
+    name: honeynet-compose
+    state: restarted
+
+- name: restart chrony
+  ansible.builtin.systemd:
+    name: chrony
+    state: restarted
+
+- name: restart ssh
+  ansible.builtin.systemd:
+    name: ssh
+    state: restarted

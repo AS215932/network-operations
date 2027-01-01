@@ -1,0 +1,22 @@
+---
+# honeynet — Phase 1 research honeynet on the isolated honey VM, plus the
+# rtr chrony helper and kill-switch script.
+#
+# Validate (no live changes; renders ansible/generated/{honey,rtr}/*):
+#   ansible-playbook playbooks/honeynet.yml --tags validate --connection=local
+#
+# Apply (live; honey firewall first so the nft include exists):
+#   ansible-playbook playbooks/honeynet.yml --tags apply -e honeynet_apply=true
+#
+# Public exposure stays off until host_vars/rtr.yml sets
+# rtr_honeynet_expose: true and firewall is re-applied to rtr.
+
+- name: honeynet — honey decoys and rtr NTP helper
+  hosts: honey:rtr
+  serial: 1
+  gather_facts: false
+  become: true
+  roles:
+    - role: honeynet
+      tags: [honeynet]
+  tags: [honeynet]

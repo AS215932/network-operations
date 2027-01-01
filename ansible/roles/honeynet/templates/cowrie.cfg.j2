@@ -1,0 +1,37 @@
+# Cowrie persona {{ item.name }} — managed by roles/honeynet
+[honeypot]
+hostname = {{ item.name }}
+log_path = /cowrie/var/log/cowrie
+download_path = /cowrie/var/lib/cowrie/downloads
+share_path = /cowrie/share/cowrie
+state_path = /cowrie/var/lib/cowrie
+etc_path = /cowrie/etc
+contents_path = /cowrie/honeyfs
+txtcmds_path = /cowrie/txtcmds
+ttylog_path = /cowrie/var/lib/cowrie/tty
+interactive_timeout = 180
+
+[ssh]
+enabled = true
+listen_endpoints = tcp6:2222:interface=::
+{% if item.kind == 'cisco' %}
+version = SSH-2.0-Cisco-1.25
+{% elif item.kind == 'mikrotik' %}
+version = SSH-2.0-ROSSSH
+{% else %}
+version = SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u3
+{% endif %}
+
+[telnet]
+enabled = {{ 'true' if 'telnet' in item.services else 'false' }}
+listen_endpoints = tcp6:2223:interface=::
+
+[output_jsonlog]
+enabled = true
+logfile = /cowrie/var/log/cowrie/cowrie.json
+
+# Never fetch attacker-supplied URLs from the honeynet.
+[output_Malshare]
+enabled = false
+[output_Virustotal]
+enabled = false

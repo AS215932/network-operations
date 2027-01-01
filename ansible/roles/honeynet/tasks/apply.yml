@@ -1,0 +1,8 @@
+---
+- name: Apply honey VM configuration
+  ansible.builtin.import_tasks: honey.yml
+  when: inventory_hostname == "honey"
+
+- name: Apply rtr honeynet NTP helper
+  ansible.builtin.import_tasks: rtr.yml
+  when: inventory_hostname == "rtr"
