@@ -77,11 +77,13 @@ cross_cutting_flows:
   - { from: ops-prefix, to: all, proto: tcp, port: 22, purpose: "SSH operator access" }
   - { from: vpn-clients, to: all, proto: tcp, port: 22, purpose: "SSH via VPN" }
   - { from: ci, to: all, proto: tcp, port: 22, purpose: "SSH for CI apply runs" }
-  - { from: noc, to: all, proto: tcp, port: 22, except: [mail], purpose: "SSH for hyrule-mcp (mail's ssh_allow omits noc)" }
-  - { from: mon, to: all, proto: tcp, port: 22, purpose: "SSH for Icinga2 by_ssh checks (monitoring user; privileged plugins via sudo/doas)" }
+  - { from: noc, to: all, proto: tcp, port: 22, except: [mail, honey], purpose: "SSH for hyrule-mcp (mail's ssh_allow omits noc)" }
+  - { from: mon, to: all, proto: tcp, port: 22, except: [honey], purpose: "SSH for Icinga2 by_ssh checks (monitoring user; privileged plugins via sudo/doas)" }
+  - { from: ops-prefix, to: honey, proto: tcp, port: 22, purpose: "SSH operator bootstrap/recovery on the honeynet VM" }
 
   # --- Centralized logging ---
   - { from: all-infra, to: log, proto: tcp, port: 6000, purpose: "Vector agent to aggregator (Loki ingest)" }
+  - { from: honey, to: log, proto: tcp, port: 6000, purpose: "Honeynet Vector ship (only allowlisted egress besides DNS/NTP)" }
   - { from: mail, to: log, proto: tcp, port: 6514, purpose: "OpenBSD syslogd @@ forward (TCP, no UDP)" }
   - { from: rtr-bsd, to: log, proto: tcp, port: 6514, purpose: "OpenBSD syslogd @@ forward (TCP, no UDP)" }
   - { from: ns2, to: log, proto: tcp, port: 6000, purpose: "off-net Vector agent to aggregator over public IPv6" }
@@ -98,6 +100,8 @@ cross_cutting_flows:
   # --- Routine host egress (active Debian hosts) ---
   - { from: all-linux, to: debian-mirrors, proto: tcp, port: 80, purpose: "apt / unattended-upgrades" }
   - { from: all-linux, to: ntp-pool, proto: udp, port: 123, purpose: "NTP time sync" }
+  - { from: honey, to: rtr, proto: "tcp+udp", port: 53, purpose: "Honeynet DNS via rtr Unbound (no public resolver)" }
+  - { from: honey, to: rtr, proto: udp, port: 123, purpose: "Honeynet NTP via rtr (no pool.ntp.org)" }
 
 # Registry of external (non-peer) endpoints and group/realm tokens referenced by
 # flows, so the renderer + downstream consumers can resolve tokens to names.
@@ -126,4 +130,5 @@ notes:
   - "Prometheus scrape on FreeBSD routers: the live pf rulesets historically relied on 'pass quick on wg all no state' over the WireGuard mesh rather than explicit 9100/9342-from-mon rules. The Ansible-rendered configs now add explicit rules for cr1-nl1/de1/ch1, so a future wg-pass lockdown is already covered."
   - "dom0 is firewall-unmanaged (playbook targets all:!dom0) so it is excluded from every `all` expansion via all_excludes; its real flows (mon->dom0:9100 scrape and dom0->log:6000 shipping over mgmt v4, xoa->dom0 XAPI) are modelled explicitly."
   - "loop is retired and preserved. Routine firewall and fleet maintenance exclude it, its services are disabled, and the current flow model gives it no inherited or explicit active traffic."
+  - "honey is the research honeynet. SSH is ops+ci only (vpn/noc/mon excepted). Steady-state egress is Vector to log:6000 plus DNS/NTP to rtr. Public persona ports are in honey's per-host inbound table. all-linux apt/NTP rows still mention honey until that token grows an except list; live nftables on honey default-deny those destinations."
   - "mon also runs blackbox_exporter ICMPv6 reachability probes against internal targets (all routers, dns/api/web/proxy/vpn/vault, and every WireGuard link endpoint) in addition to the public ICMP probes in mon's outbound table; these internal reachability probes are a monitoring implementation detail not expanded per-host here."

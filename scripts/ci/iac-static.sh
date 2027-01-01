@@ -39,6 +39,7 @@ run python3 -m unittest discover -s tests/iac -p 'test_*.py'
 if command -v named-checkzone >/dev/null 2>&1; then
   run named-checkzone as215932.net configs/as215932.net.zone
   run named-checkzone 0.5.b.0.1.4.6.b.c.0.a.2.ip6.arpa configs/0.5.b.0.1.4.6.b.c.0.a.2.ip6.arpa.zone
+  run named-checkzone 0.0.0.0.f.5.b.0.1.4.6.b.c.0.a.2.ip6.arpa configs/0.0.0.0.f.5.b.0.1.4.6.b.c.0.a.2.ip6.arpa.zone
   run named-checkzone servify.network configs/servify.network.zone
   run named-checkzone hyrule.host configs/hyrule.host.zone
   run named-checkzone deploy.hyrule.host configs/deploy.hyrule.host.zone

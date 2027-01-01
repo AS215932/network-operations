@@ -287,6 +287,15 @@ class RtrOverlayDnatTest(unittest.TestCase):
             "customer_isolation_block_v4": ["10.0.0.0/24"],
             "customer_isolation_block_v6": ["2a0c:b641:b50:2::/64"],
             "customer_subnet": self.all["customer_subnet"],
+            "honeynet_subnet": self.all["honeynet_subnet"],
+            "honeynet_rtr_address": self.all["honeynet_rtr_address"],
+            "honeynet_isolation_block_v6": [
+                self.all["infra_subnet"],
+                self.all["customer_subnet"],
+            ],
+            "rtr_honeynet_expose": False,
+            "ops_prefix_v6": self.all["ops_prefix_v6"],
+            "peers": self.all["peers"],
             "firewall_input_policy": "drop",
             "firewall_log_only": False,
             "firewall_extra_rules": [],
@@ -349,7 +358,7 @@ class OverlayInventoryTest(unittest.TestCase):
 
     def test_drift_sweep_skips_overlay_until_it_is_built(self):
         text = (REPO / "scripts/ci/check-drift.sh").read_text()
-        self.assertIn('all:!ci-pr:!rtr-bsd:!overlay', text)
+        self.assertIn('all:!ci-pr:!rtr-bsd:!overlay:!honey', text)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ $ORIGIN as215932.net.
 $TTL 3600
 
 @       IN  SOA   ns1.servify.network. admin.servify.network. (
-                  2026101801 ; serial (YYYYMMDDNN)
+                  2027010101 ; serial (YYYYMMDDNN)
                   3600       ; refresh (1h)
                   900        ; retry (15m)
                   604800     ; expire (7d)
@@ -56,3 +56,18 @@ loop    IN  AAAA  2a0c:b641:b50:2::f0
 cr1-nl1 IN  AAAA  2a0c:b641:b50::a
 cr1-de1 IN  AAAA  2a0c:b641:b50::b
 cr1-ch1 IN  AAAA  2a0c:b641:b50::c
+
+; --- Research honeynet personas (2a0c:b641:b5f::/64) ---
+; Names live under lab.as215932.net so they cannot collide with infra hosts.
+; honey itself is the management address and is intentionally unpublished
+; as a persona. Findings publish as Hyrule Networks / AS215932.
+honey.lab           IN  AAAA  2a0c:b641:b5f::10
+r1.core.lab         IN  AAAA  2a0c:b641:b5f::1
+r2.core.lab         IN  AAAA  2a0c:b641:b5f::2
+edge-mikrotik.lab   IN  AAAA  2a0c:b641:b5f::3
+noc-jump.lab        IN  AAAA  2a0c:b641:b5f::20
+web01.lab           IN  AAAA  2a0c:b641:b5f::21
+db01.lab            IN  AAAA  2a0c:b641:b5f::22
+ai-gw.lab           IN  AAAA  2a0c:b641:b5f::23
+canary.lab          IN  AAAA  2a0c:b641:b5f::24
+rtr-honey.lab       IN  AAAA  2a0c:b641:b5f::fe

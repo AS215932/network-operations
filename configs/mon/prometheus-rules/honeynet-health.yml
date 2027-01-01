@@ -1,0 +1,24 @@
+# Honeynet health alerts only. Attack volume, canary hits, and scanner
+# sessions must never page. A denied-egress counter is a safety alert.
+groups:
+  - name: honeynet-health
+    rules:
+      - alert: HoneynetHostDown
+        expr: up{job="node-infra",role="honeynet"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "honey VM node_exporter is down"
+          description: "The research honeynet host is unreachable from mon. This is a health alert, not an attack alert."
+
+      - alert: HoneynetDiskFilling
+        expr: |
+          (node_filesystem_avail_bytes{role="honeynet",mountpoint="/"}
+            / node_filesystem_size_bytes{role="honeynet",mountpoint="/"}) < 0.15
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "honey root filesystem is filling"
+          description: "Honeynet disk has less than 15% free. Rotate local logs; do not page on inbound scan volume."

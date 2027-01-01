@@ -1,0 +1,47 @@
+# {{ honeynet_root }}/docker-compose.yml — managed by roles/honeynet
+# Containers are listen-only. Host nftables drops forwarded egress.
+services:
+{% for p in honeynet_personas %}
+{% if p.kind in ['cisco', 'mikrotik', 'jump'] %}
+  cowrie-{{ p.name }}:
+    image: {{ honeynet_image_cowrie }}
+    container_name: cowrie-{{ p.name }}
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 192m
+    pids_limit: 128
+    ports:
+      - "[{{ p.address }}]:22:2222"
+{% if 'telnet' in p.services %}
+      - "[{{ p.address }}]:23:2223"
+{% endif %}
+    volumes:
+      - {{ honeynet_root }}/cowrie-{{ p.name }}.cfg:/cowrie/etc/cowrie.cfg:ro
+      - {{ honeynet_log_dir }}:/cowrie/var/log/cowrie
+    tmpfs:
+      - /tmp
+      - /cowrie/var/lib/cowrie
+{% endif %}
+{% endfor %}
+
+  beelzebub-mcp:
+    image: {{ honeynet_image_beelzebub }}
+    container_name: beelzebub-mcp
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    pids_limit: 64
+    ports:
+      - "[2a0c:b641:b5f::23]:8081:8081"
+    volumes:
+      - {{ honeynet_root }}/beelzebub.yaml:/etc/beelzebub/configurations/http.yaml:ro
+    tmpfs:
+      - /tmp

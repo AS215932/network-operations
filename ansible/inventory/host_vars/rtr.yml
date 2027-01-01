@@ -1,6 +1,6 @@
 ---
 # rtr — Debian 13 + FRRouting + nftables, dom0-hosted VM at OVH FR.
-# Bridges: enX0 (mgmt), enX1 (vpn transit), enX2 (infra), enX3 (vm/customer), enX4 (wan/underlay).
+# Bridges: enX0 (mgmt), enX1 (vpn transit), enX2 (infra), enX3 (vm/customer), enX4 (wan/underlay), enX5 (honeynet).
 # Carries IPv4 NAT/DNAT for legacy v4 service ingress + customer VM isolation.
 
 # --- networkd_resolved role override: drop-in goes on the overlay infra interface,
@@ -41,6 +41,12 @@ firewall_input_policy: drop
 firewall_log_only: false
 
 firewall_extra_rules:
+  # DNS recursion — overlay VMs, customer VMs, and the honeynet use rtr's
+  # Unbound resolver. Honeynet queries are sourced from b5f::/64; isolation
+  # still blocks every other honeynet→infra destination.
+  - { proto: tcp+udp, dport: 53, src: "{{ honeynet_subnet }}", comment: "DNS recursion from honeynet" }
+  - { proto: udp, dport: 123, src: "{{ honeynet_subnet }}", comment: "NTP from honeynet to rtr chrony" }
+
   # DNS recursion — overlay VMs and customer VMs use rtr's Unbound resolver.
   # peers.rtr.underlay is rtr's OWN queries: Unbound is `ip vrf exec overlay`-
   # confined (it must, to bind the overlay client addr + forward over the
@@ -113,3 +119,12 @@ host_meta:
   notes: "OSPF6 (proto 89) on the wg0/wg1/wg2 mesh is allowed via firewall_extra_raw_nft, not firewall_extra_rules. SSH (tcp/22) and the public v4 DNAT ingress (53 tcp/udp, 80/443 tcp, 51820 udp to dns/proxy/vpn) are captured in the cross-cutting flows table."
 network_flows_outbound:
   - { to: public, proto: any, purpose: "NAT64 egress via Jool (TCP/UDP/ICMP pool4) to the IPv4 internet (source 46.105.40.223); ICMP is used by the nat64 ping6 health check" }
+
+# --- Research honeynet (Phase 1) ---
+# Public exposure stays OFF until honey is built, containment is verified,
+# and the owner flips this flag. Isolation drops are always rendered.
+# Kill switch: set rtr_honeynet_expose false and re-apply firewall --limit rtr,
+# or run scripts/honeynet-kill-switch.sh on rtr.
+rtr_honeynet_expose: false
+rtr_honeynet_inbound_rate: "40/second"
+rtr_honeynet_inbound_burst: "80 packets"

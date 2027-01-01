@@ -22,3 +22,6 @@ knot_zones:
   - name: deploy.hyrule.host
   - name: as215932.net
   - name: 0.5.b.0.1.4.6.b.c.0.a.2.ip6.arpa   # /48 = 12 nibbles of 2a0c:b641:0b50
+  # Honeynet /64 reverse. Public PTR visibility needs a RIPE reverse-domain
+  # delegation for 2a0c:b641:b5f::/64 (the existing delegation is the b50 /48).
+  - name: 0.0.0.0.f.5.b.0.1.4.6.b.c.0.a.2.ip6.arpa

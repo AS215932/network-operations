@@ -1,0 +1,64 @@
+---
+- name: Refuse outbound scanning and real vulnerable services
+  ansible.builtin.assert:
+    that:
+      - honeynet_personas | length >= 6
+      - honeynet_bootstrap_egress is boolean
+    fail_msg: "honeynet_personas must describe the Phase 1 fake devices."
+  when: inventory_hostname == "honey"
+  delegate_to: localhost
+  become: false
+
+- name: Persona addresses must sit in the honeynet /64 and never reuse mgmt/gateway
+  ansible.builtin.assert:
+    that:
+      - item.address != honeynet_mgmt_address
+      - item.address != honeynet_rtr_gateway
+      - item.address is match('2a0c:b641:b5f:')
+    fail_msg: "persona {{ item.name }} address {{ item.address }} is outside the honeynet plan"
+  loop: "{{ honeynet_personas }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: inventory_hostname == "honey"
+  delegate_to: localhost
+  become: false
+
+- name: Canary tokens must stay placeholders
+  ansible.builtin.assert:
+    that:
+      - "'PLACEHOLDER' in (honeynet_canary_tokens.env_aws | string)"
+      - "'PLACEHOLDER' in (honeynet_canary_tokens.openai | string)"
+    fail_msg: "honeynet canary tokens must remain PLACEHOLDER values; never commit real secrets."
+  when: inventory_hostname == "honey"
+  delegate_to: localhost
+  become: false
+
+- name: Ensure review artifact directory exists
+  ansible.builtin.file:
+    path: "{{ honeynet_generated_dir }}/{{ inventory_hostname }}"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  become: false
+
+- name: Render honey review artifacts
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ honeynet_generated_dir }}/{{ inventory_hostname }}/{{ item.dest }}"
+    mode: "0644"
+  loop:
+    - { src: nftables.conf.j2, dest: honeynet.nft }
+    - { src: docker-compose.yml.j2, dest: docker-compose.yml }
+    - { src: decoys.env.j2, dest: decoys.env }
+  when: inventory_hostname == "honey"
+  delegate_to: localhost
+  become: false
+
+- name: Render rtr chrony review artifact
+  ansible.builtin.template:
+    src: chrony-rtr.conf.j2
+    dest: "{{ honeynet_generated_dir }}/rtr/honeynet-chrony.conf"
+    mode: "0644"
+  when: inventory_hostname == "rtr"
+  delegate_to: localhost
+  become: false

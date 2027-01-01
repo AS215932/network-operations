@@ -31,6 +31,7 @@ Then run `python3 scripts/render-network-flows.py`. The freshness test `tests/ia
 | dns | Debian 13 | `2a0c:b641:b50:2::10` | via rtr DNAT (46.105.40.223) | Knot authoritative DNS |
 | dom0 | XCP-NG 8.3 | — | 193.70.32.138 (public), 10.0.0.1 (mgmt) | XCP-NG hypervisor (OVH RISE-S dom0) |
 | extmon | Debian 13 | `2001:19f0:7402:0cd5:5400:06ff:fe40:7112` | `45.32.179.134` | External monitoring host (off-net) |
+| honey | Debian 13 | `2a0c:b641:b5f::10` | — | Research honeynet (Phase 1 decoys) |
 | irc | Debian 13 | `2a0c:b641:b50:2::80` | — | Soju IRC bouncer (fronted by Caddy on proxy) |
 | log | Debian 13 | `2a0c:b641:b50:2::b0` | `10.0.0.60` (mgmt) | Vector aggregator + Loki (centralized logs) |
 | loop | Debian 13 | `2a0c:b641:b50:2::f0` | — | Retired loop VM |
@@ -64,6 +65,7 @@ dom0 is an XCP-NG hypervisor on the underlay only; it is not on the AS215932 ove
 | `2a0c:b641:b50:f0::/64` | loop VM Docker bridge containers (routed GUA /64) |
 | `2a0c:b641:b50:ff00::/56` | WireGuard tunnel /127s (mesh links) |
 | `2a0c:b641:b51::/48` | Customer VM allocations (::c1 = ci-pr, the unprivileged PR runner) |
+| `2a0c:b641:b5f::/64` | Research honeynet (honey VM; isolated xenbr-honey) |
 | `10.0.0.0/24` | Mgmt v4 (dom0 <-> XOA XAPI) |
 | `10.0.2.0/24` | Legacy v4 DNAT targets on rtr |
 | `2a02:a442:1016::/48`, `77.166.211.126/32` | Ops-prefix (KPN home; SSH + AXFR allow) |
@@ -247,6 +249,25 @@ _No noteworthy host-specific outbound beyond the cross-cutting flows._
 | noc | tcp | 8000 | best-effort external Alertmanager webhook enrichment |
 | public | icmp6 | — | blackbox ICMP v4/v6 reachability probes of AS215932 endpoints |
 
+### honey — Isolated honeynet VM presenting fake Hyrule Networks / AS215932 edge personas. Default-deny egress; logs ship to the log VM only.
+
+> Public exposure is gated on rtr by rtr_honeynet_expose (default false). SSH is ops+ci only. Never peers BGP. No outbound scanning.
+
+**Inbound**
+
+| From | Proto | Port | Purpose |
+|---|---|---|---|
+| mon | tcp | 9100 | node_exporter scrape |
+| mon | tcp | 9101 | honeynet health endpoint |
+
+**Outbound**
+
+| To | Proto | Port | Purpose |
+|---|---|---|---|
+| rtr | tcp+udp | 53 | DNS via rtr Unbound |
+| rtr | udp | 123 | NTP via rtr chrony on the honeynet link |
+| log | tcp | 6000 | Vector ship honeynet JSON logs |
+
 ### irc — Soju IRC bouncer; TLS terminated by Soju itself on :6697, certificate via certbot HTTP-01.
 
 **Inbound**
@@ -277,6 +298,7 @@ _No noteworthy host-specific outbound beyond the cross-cutting flows._
 | cr1-de1 loopback | tcp | 6000 | Vector ingest from cr1-de1 (over WG mesh) |
 | cr1-nl1 loopback | tcp | 6000 | Vector ingest from cr1-nl1 (over WG mesh) |
 | dns | tcp | 6000 | Vector ingest from dns |
+| honey | tcp | 6000 | Vector ingest from honey (honeynet) |
 | irc | tcp | 6000 | Vector ingest from irc |
 | mgmt v4 | tcp (v4) | 6000 | Vector ingest from dom0 over mgmt v4 |
 | mon | tcp | 6000 | Vector ingest from mon |
@@ -464,7 +486,9 @@ _No noteworthy host-specific outbound beyond the cross-cutting flows._
 
 | From | Proto | Port | Purpose |
 |---|---|---|---|
+| honeynet subnet | tcp+udp | 53 | DNS recursion from honeynet |
 | infra subnet, customer subnet, vpn-clients, vpn transit (rtr<->vpn), rtr underlay | tcp+udp | 53 | DNS recursion from overlay + rtr's own (underlay src, VRF) |
+| honeynet subnet | udp | 123 | NTP from honeynet to rtr chrony |
 | cr1-nl1 loopback, cr1-de1 loopback, cr1-ch1 loopback | tcp | 179 | iBGP from cr1-* loopbacks |
 | cr1-nl1 underlay | udp | 1337 | WG to cr1-nl1 |
 | cr1-de1 underlay | udp | 1338 | WG to cr1-de1 |
@@ -583,10 +607,13 @@ N-to-M flows that are not a single host's inbound rule (DNS recursion, monitorin
 | ci | vault | tcp | 8200 | vault-agent secret render |
 | dns | ns2 | tcp+udp | 53 | NOTIFY to the off-net secondary (TSIG hyrule-dns) |
 | dom0 | log | tcp | 6000 | hypervisor Vector agent to aggregator over mgmt v4 |
+| honey | log | tcp | 6000 | Honeynet Vector ship (only allowlisted egress besides DNS/NTP) |
+| honey | rtr | tcp+udp | 53 | Honeynet DNS via rtr Unbound (no public resolver) |
+| honey | rtr | udp | 123 | Honeynet NTP via rtr (no pool.ntp.org) |
 | irc | dns | tcp | 53 | RFC 2136 dynamic updates for ACME DNS-01 (TSIG hyrule-dns) |
 | mail | log | tcp | 6514 | OpenBSD syslogd @@ forward (TCP, no UDP) |
-| mon | all | tcp | 22 | SSH for Icinga2 by_ssh checks (monitoring user; privileged plugins via sudo/doas) |
 | mon | all (except extmon) | tcp | 9100 | node_exporter scrape |
+| mon | all (except honey) | tcp | 22 | SSH for Icinga2 by_ssh checks (monitoring user; privileged plugins via sudo/doas) |
 | mon | api | tcp | 9187 | postgres_exporter scrape |
 | mon | dns | udp | 53 | blackbox_exporter authoritative DNS probes (apex AAAA and delegated-zone SOA) |
 | mon | dom0 | tcp (v4) | 9100 | node_exporter scrape over mgmt v4 (10.0.0.1; prometheus node-hypervisor job) |
@@ -596,11 +623,12 @@ N-to-M flows that are not a single host's inbound rule (DNS recursion, monitorin
 | mon | ns2 | udp | 53 | blackbox_exporter authoritative DNS probes (apex AAAA and delegated-zone SOA) |
 | mon | routers | tcp | 9342 | frr_exporter scrape |
 | mon | vault | tcp | 8200 | vault-agent / health check |
-| noc | all (except mail) | tcp | 22 | SSH for hyrule-mcp (mail's ssh_allow omits noc) |
+| noc | all (except mail, honey) | tcp | 22 | SSH for hyrule-mcp (mail's ssh_allow omits noc) |
 | noc | vault | tcp | 8200 | vault-agent / health check |
 | ns2 | dns | tcp | 53 | AXFR pull on NOTIFY (TSIG hyrule-dns) |
 | ns2 | log | tcp | 6000 | off-net Vector agent to aggregator over public IPv6 |
 | ops-prefix | all | tcp | 22 | SSH operator access |
+| ops-prefix | honey | tcp | 22 | SSH operator bootstrap/recovery on the honeynet VM |
 | proxy | dns | tcp | 53 | RFC 2136 dynamic updates (TSIG hyrule-dns) |
 | public | rtr | tcp+udp (v4) | 53 | DNAT to dns |
 | public | rtr | tcp (v4) | 80 | DNAT to proxy |
@@ -647,4 +675,5 @@ Non-peer `from`/`to` tokens used above (external services, source realms, and ho
 - Prometheus scrape on FreeBSD routers: the live pf rulesets historically relied on 'pass quick on wg all no state' over the WireGuard mesh rather than explicit 9100/9342-from-mon rules. The Ansible-rendered configs now add explicit rules for cr1-nl1/de1/ch1, so a future wg-pass lockdown is already covered.
 - dom0 is firewall-unmanaged (playbook targets all:!dom0) so it is excluded from every `all` expansion via all_excludes; its real flows (mon->dom0:9100 scrape and dom0->log:6000 shipping over mgmt v4, xoa->dom0 XAPI) are modelled explicitly.
 - loop is retired and preserved. Routine firewall and fleet maintenance exclude it, its services are disabled, and the current flow model gives it no inherited or explicit active traffic.
+- honey is the research honeynet. SSH is ops+ci only (vpn/noc/mon excepted). Steady-state egress is Vector to log:6000 plus DNS/NTP to rtr. Public persona ports are in honey's per-host inbound table. all-linux apt/NTP rows still mention honey until that token grows an except list; live nftables on honey default-deny those destinations.
 - mon also runs blackbox_exporter ICMPv6 reachability probes against internal targets (all routers, dns/api/web/proxy/vpn/vault, and every WireGuard link endpoint) in addition to the public ICMP probes in mon's outbound table; these internal reachability probes are a monitoring implementation detail not expanded per-host here.

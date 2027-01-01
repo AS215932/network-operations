@@ -18,6 +18,9 @@ logs_vector_metrics_port: 8686      # Vector internal metrics (Prometheus scrape
 # disk budget so they get the shorter default.
 logs_retention_default_hours: 720    # 30 days
 logs_retention_router_hours: 2160    # 90 days
+# Honeynet raw logs are personal data (source IPs). GDPR minimisation:
+# keep 90 days, then Loki's compactor deletes the stream.
+logs_retention_honeynet_hours: 2160  # 90 days
 
 # Loki storage paths (on the log VM).
 logs_loki_data_dir: /var/lib/loki

@@ -12,7 +12,8 @@ Deployment runbook for AS215932 (Hyrule/Servify) on OVH RISE-S with XCP-NG.
 │   └── :2::/64   infra    rtr ::1, dns ::10, api ::20, web ::30, proxy ::40, mon ::50, xoa ::70
 │   └── :1::/64   vpn transit  rtr ::1, vpn ::60 (dedicated rtr<->vpn segment, docs/vpn-transit.md)
 ├── 2a0c:b641:b51::/48   Customer VMs (one /64 per VM)
-└── 2a0c:b641:b52-b5f    Future expansion
+├── 2a0c:b641:b5f::/64   Research honeynet (honey VM; isolated xenbr-honey)
+└── 2a0c:b641:b52-b5e    Future expansion
 ```
 
 Mgmt bridge is **link-local only** — not part of the AS215932 address plan.
@@ -121,7 +122,8 @@ WG endpoints are **underlay** addresses. WG link addresses are in `2a0c:b641:b50
 | VM | Role | vCPU | RAM | Disk | OS | Network |
 |----|------|------|-----|------|----|---------|
 | xoa | Xen Orchestra | 2 | 4GB | 20GB | Debian 13 | mgmt (link-local + 10.0.0.10) + infra (::70) |
-| rtr | Router + firewall | 2 | 2GB | 10GB | Debian 13 + FRRouting | mgmt + infra + vm + wan |
+| rtr | Router + firewall | 2 | 2GB | 10GB | Debian 13 + FRRouting | mgmt + infra + vm + wan + honeynet |
+| honey | Research honeynet | 2 | 4GB | 60GB | Debian 13 | xenbr-honey (`2a0c:b641:b5f::10`) |
 | dns | Authoritative DNS | 1 | 1GB | 10GB | Debian 13 + Knot | infra :2::10 |
 | api | hyrule-cloud + Postgres 17 | 2 | 4GB | 40GB | Debian 13 | infra :2::20 |
 | web | hyrule-web | 1 | 2GB | 20GB | Debian 13 | infra :2::30 |

@@ -1,0 +1,31 @@
+# /etc/nftables.d/50-honeynet.nft — managed by roles/honeynet
+# Default-deny egress from honey. Replies to inbound sessions are allowed.
+# Steady-state allows: Vector to log, DNS to rtr, NTP to rtr.
+# honeynet_bootstrap_egress opens apt/registry pulls for the deploy window only.
+
+table inet honeynet {
+    chain output {
+        type filter hook output priority 0; policy drop;
+
+        oif lo accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # ICMPv6 ND / errors required for the isolated link.
+        meta l4proto ipv6-icmp accept
+
+        ip6 daddr 2a0c:b641:b50:2::b0 tcp dport 6000 counter accept comment "log ship"
+        ip6 daddr 2a0c:b641:b50:2::1 tcp dport 53 counter accept comment "DNS tcp"
+        ip6 daddr 2a0c:b641:b50:2::1 udp dport 53 counter accept comment "DNS udp"
+        ip6 daddr 2a0c:b641:b5f::fe udp dport 123 counter accept comment "NTP"
+
+        counter log prefix "honeynet-egress-drop " drop
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+        ct state established,related accept
+        # Containers never initiate off-box connections.
+        counter drop comment "honeynet containers default-deny"
+    }
+}

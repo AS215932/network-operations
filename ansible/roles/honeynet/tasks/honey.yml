@@ -1,0 +1,177 @@
+---
+- name: Install honeynet host packages
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose
+      - python3
+      - chrony
+      - openssl
+      - nftables
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create honeynet directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ honeynet_root }}"
+    - "{{ honeynet_log_dir }}"
+    - "{{ honeynet_data_dir }}"
+    - "{{ honeynet_root }}/tls"
+    - "{{ honeynet_nft_include_dir }}"
+
+- name: Install decoy server
+  ansible.builtin.copy:
+    src: honeynet_decoys.py
+    dest: "{{ honeynet_root }}/honeynet_decoys.py"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: restart honeynet decoys
+
+- name: Render decoy environment
+  ansible.builtin.template:
+    src: decoys.env.j2
+    dest: "{{ honeynet_root }}/decoys.env"
+    owner: root
+    group: root
+    mode: "0640"
+  notify: restart honeynet decoys
+
+- name: Ensure persona addresses are present
+  ansible.builtin.command: "ip -6 addr replace {{ item.address }}/128 dev enX0"
+  loop: "{{ honeynet_personas }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+
+- name: Persist persona addresses
+  ansible.builtin.template:
+    src: persona-addrs.service.j2
+    dest: /etc/systemd/system/honeynet-persona-addrs.service
+    mode: "0644"
+  notify: restart honeynet decoys
+
+- name: Enable persona address unit
+  ansible.builtin.systemd:
+    name: honeynet-persona-addrs.service
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Generate self-signed persona certificate if none is deployed
+  ansible.builtin.command: >-
+    openssl req -x509 -newkey rsa:2048 -sha256 -days 30 -nodes
+    -keyout {{ honeynet_root }}/tls/persona.key
+    -out {{ honeynet_root }}/tls/persona.crt
+    -subj "/CN=web01.lab.as215932.net/O=Hyrule Networks"
+  args:
+    creates: "{{ honeynet_root }}/tls/persona.crt"
+
+- name: Render decoy systemd unit
+  ansible.builtin.template:
+    src: honeynet-decoys.service.j2
+    dest: /etc/systemd/system/honeynet-decoys.service
+    mode: "0644"
+  notify: restart honeynet decoys
+
+- name: Enable decoy service
+  ansible.builtin.systemd:
+    name: honeynet-decoys
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Render Cowrie/Beelzebub compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ honeynet_root }}/docker-compose.yml"
+    mode: "0644"
+  notify: restart honeynet compose
+
+- name: Render Cowrie persona configs
+  ansible.builtin.template:
+    src: cowrie.cfg.j2
+    dest: "{{ honeynet_root }}/cowrie-{{ item.name }}.cfg"
+    mode: "0644"
+  loop: "{{ honeynet_personas | selectattr('kind', 'in', ['cisco', 'mikrotik', 'jump']) | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  notify: restart honeynet compose
+
+- name: Render Beelzebub MCP config
+  ansible.builtin.template:
+    src: beelzebub.yaml.j2
+    dest: "{{ honeynet_root }}/beelzebub.yaml"
+    mode: "0644"
+  notify: restart honeynet compose
+
+- name: Render compose systemd unit
+  ansible.builtin.template:
+    src: honeynet-compose.service.j2
+    dest: /etc/systemd/system/honeynet-compose.service
+    mode: "0644"
+  notify: restart honeynet compose
+
+- name: Start compose stack when bootstrap egress is open or images already exist
+  ansible.builtin.systemd:
+    name: honeynet-compose
+    enabled: true
+    state: started
+    daemon_reload: true
+  failed_when: false
+
+- name: Check firewall include is present
+  ansible.builtin.command: "grep -F 'include \"{{ honeynet_nft_include_dir }}/*.nft\"' /etc/nftables.conf"
+  register: honeynet_fw_include
+  changed_when: false
+  failed_when: false
+
+- name: Refuse to load egress policy before the firewall include exists
+  ansible.builtin.assert:
+    that:
+      - honeynet_fw_include.rc == 0
+    fail_msg: "Apply playbooks/firewall.yml --limit honey first so nftables includes {{ honeynet_nft_include_dir }}."
+
+- name: Render honeynet egress table
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: "{{ honeynet_nft_file }}"
+    mode: "0644"
+    validate: "nft -c -f %s"
+  notify: reload honeynet nft table
+
+- name: Load honeynet egress table
+  ansible.builtin.meta: flush_handlers
+
+- name: Point chrony at rtr on the honeynet link
+  ansible.builtin.copy:
+    dest: /etc/chrony/conf.d/honeynet.conf
+    content: |
+      # managed by roles/honeynet — internal NTP only
+      server {{ honeynet_rtr_gateway }} iburst
+      makestep 1.0 3
+    mode: "0644"
+  notify: restart chrony
+
+- name: Bind sshd to the management address only
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/honeynet.conf
+    content: |
+      # managed by roles/honeynet — persona addresses must not offer a real shell
+      ListenAddress {{ honeynet_mgmt_address }}
+    mode: "0644"
+  notify: restart ssh
+
+- name: Disable systemd-timesyncd so it cannot query public NTP
+  ansible.builtin.systemd:
+    name: systemd-timesyncd
+    enabled: false
+    state: stopped
+  failed_when: false

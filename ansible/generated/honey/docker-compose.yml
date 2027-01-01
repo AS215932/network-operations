@@ -1,0 +1,100 @@
+# /opt/honeynet/docker-compose.yml — managed by roles/honeynet
+# Containers are listen-only. Host nftables drops forwarded egress.
+services:
+  cowrie-r1-core:
+    image: cowrie/cowrie:2.6.1
+    container_name: cowrie-r1-core
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 192m
+    pids_limit: 128
+    ports:
+      - "[2a0c:b641:b5f::1]:22:2222"
+      - "[2a0c:b641:b5f::1]:23:2223"
+    volumes:
+      - /opt/honeynet/cowrie-r1-core.cfg:/cowrie/etc/cowrie.cfg:ro
+      - /var/log/honeynet:/cowrie/var/log/cowrie
+    tmpfs:
+      - /tmp
+      - /cowrie/var/lib/cowrie
+  cowrie-r2-core:
+    image: cowrie/cowrie:2.6.1
+    container_name: cowrie-r2-core
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 192m
+    pids_limit: 128
+    ports:
+      - "[2a0c:b641:b5f::2]:22:2222"
+      - "[2a0c:b641:b5f::2]:23:2223"
+    volumes:
+      - /opt/honeynet/cowrie-r2-core.cfg:/cowrie/etc/cowrie.cfg:ro
+      - /var/log/honeynet:/cowrie/var/log/cowrie
+    tmpfs:
+      - /tmp
+      - /cowrie/var/lib/cowrie
+  cowrie-edge-mikrotik:
+    image: cowrie/cowrie:2.6.1
+    container_name: cowrie-edge-mikrotik
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 192m
+    pids_limit: 128
+    ports:
+      - "[2a0c:b641:b5f::3]:22:2222"
+    volumes:
+      - /opt/honeynet/cowrie-edge-mikrotik.cfg:/cowrie/etc/cowrie.cfg:ro
+      - /var/log/honeynet:/cowrie/var/log/cowrie
+    tmpfs:
+      - /tmp
+      - /cowrie/var/lib/cowrie
+  cowrie-noc-jump:
+    image: cowrie/cowrie:2.6.1
+    container_name: cowrie-noc-jump
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 192m
+    pids_limit: 128
+    ports:
+      - "[2a0c:b641:b5f::20]:22:2222"
+      - "[2a0c:b641:b5f::20]:23:2223"
+    volumes:
+      - /opt/honeynet/cowrie-noc-jump.cfg:/cowrie/etc/cowrie.cfg:ro
+      - /var/log/honeynet:/cowrie/var/log/cowrie
+    tmpfs:
+      - /tmp
+      - /cowrie/var/lib/cowrie
+
+  beelzebub-mcp:
+    image: beelzebub/beelzebub:v3.1.1
+    container_name: beelzebub-mcp
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    pids_limit: 64
+    ports:
+      - "[2a0c:b641:b5f::23]:8081:8081"
+    volumes:
+      - /opt/honeynet/beelzebub.yaml:/etc/beelzebub/configurations/http.yaml:ro
+    tmpfs:
+      - /tmp

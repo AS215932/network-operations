@@ -31,6 +31,7 @@ on:
           - network-proxy
           - tunnel-proxy
           - overlay
+          - honeynet
           - prober
           - vault
           - ci

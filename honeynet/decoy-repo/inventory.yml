@@ -1,0 +1,16 @@
+---
+# Decoy inventory for the fake Hyrule Networks POP.
+all:
+  hosts:
+    r1-core:
+      ansible_host: 2a0c:b641:b5f::1
+    noc-jump:
+      ansible_host: 2a0c:b641:b5f::20
+    web01:
+      ansible_host: 2a0c:b641:b5f::21
+    ai-gw:
+      ansible_host: 2a0c:b641:b5f::23
+  vars:
+    ansible_user: netops
+    # Canary kubeconfig token — placeholder only.
+    cluster_token: CANARY_TOKEN_PLACEHOLDER_decoy_kube

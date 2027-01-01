@@ -87,6 +87,9 @@ limits_config:
     - selector: '{role="router"}'
       priority: 1
       period: {{ logs_retention_router_hours }}h
+    - selector: '{role="honeynet"}'
+      priority: 2
+      period: {{ logs_retention_honeynet_hours }}h
 
 # Ingester wal: keeps in-flight chunks if Loki crashes mid-write.
 ingester:

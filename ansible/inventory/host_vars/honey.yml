@@ -1,0 +1,165 @@
+---
+# honey — Phase 1 research honeynet VM on xcp01.
+# Isolated xenbr-honey segment, 2 vCPU / 4 GiB / 60 GiB.
+# Management address 2a0c:b641:b5f::10; persona addresses are extra /128s
+# on the same NIC (see honeynet_personas). No infra or customer L2.
+#
+# Access: kim operator + ci deploy user. SSH sources are overridden below
+# so vpn/noc/mon cannot log in. node_exporter scrape from mon stays open.
+# Runbook: docs/runbooks/honeynet.md
+
+networkd_dns: "{{ peers.rtr.ipv6 }}"
+networkd_search_domain: lab.as215932.net
+
+# SSH only from the CI runner and the ops workstation. Design asked for
+# ci-only management; ops is kept so the owner can bootstrap before the
+# ci-runner-key step. vpn, noc, and mon are intentionally omitted.
+ssh_allow_sources_v6:
+  - "{{ ops_prefix_v6 }}"
+  - "{{ peers.ci.ipv6 }}/128"
+ssh_allow_sources_v4: []
+
+firewall_input_policy: drop
+firewall_log_only: false
+firewall_nft_include_dir: /etc/nftables.d
+
+# Persona listeners bind on their own addresses. src any is required so
+# scanners can reach the decoys; honey's own nftables still default-deny
+# management ports on persona addresses (SSH/9100 only on ::10).
+firewall_extra_rules:
+  - { proto: tcp, dport: 9100, src: "{{ peers.mon.ipv6 }}", comment: "node_exporter scrape" }
+  - { proto: tcp, dport: 9101, src: "{{ peers.mon.ipv6 }}", comment: "honeynet health endpoint" }
+
+# Decoy ports are accepted only on persona addresses so the management
+# address ::10 never exposes Cowrie or a public sshd.
+firewall_extra_raw_nft: |
+  ip6 daddr { 2a0c:b641:b5f::1, 2a0c:b641:b5f::2, 2a0c:b641:b5f::20 } tcp dport { 22, 23 } counter accept comment "Cowrie SSH/Telnet personas"
+  ip6 daddr 2a0c:b641:b5f::3 tcp dport 22 counter accept comment "MikroTik Cowrie SSH"
+  ip6 daddr { 2a0c:b641:b5f::1, 2a0c:b641:b5f::2, 2a0c:b641:b5f::3, 2a0c:b641:b5f::21, 2a0c:b641:b5f::24 } tcp dport { 80, 443 } counter accept comment "HTTP/HTTPS decoys"
+  ip6 daddr { 2a0c:b641:b5f::1, 2a0c:b641:b5f::2 } tcp dport 179 counter accept comment "listen-only BGP decoy"
+  ip6 daddr { 2a0c:b641:b5f::1, 2a0c:b641:b5f::2 } udp dport 161 counter accept comment "SNMP public responder"
+  ip6 daddr 2a0c:b641:b5f::22 tcp dport { 6379, 27017 } counter accept comment "Redis/MongoDB decoys"
+  ip6 daddr 2a0c:b641:b5f::23 tcp dport { 8080, 8081 } counter accept comment "OpenAI-compatible and MCP decoys"
+
+# --- Honeynet role ---
+honeynet_mgmt_address: "{{ peers.honey.ipv6 }}"
+honeynet_rtr_gateway: "{{ honeynet_rtr_address }}"
+honeynet_log_address: "{{ peers.log.ipv6 }}"
+honeynet_dns_resolver: "{{ peers.rtr.ipv6 }}"
+# Steady-state egress is default-deny. Set true only for the documented
+# bootstrap window (apt + image pulls), then flip back and re-apply.
+honeynet_bootstrap_egress: false
+honeynet_canarytokens_enabled: true
+honeynet_image_cowrie: "cowrie/cowrie:2.6.1"
+honeynet_image_beelzebub: "beelzebub/beelzebub:v3.1.1"
+honeynet_image_canarytokens: "thinkst/canarytokens:latest"
+
+honeynet_personas:
+  - name: r1-core
+    address: "2a0c:b641:b5f::1"
+    dns: r1.core.lab.as215932.net
+    kind: cisco
+    services: [ssh, telnet, snmp, http, bgp]
+  - name: r2-core
+    address: "2a0c:b641:b5f::2"
+    dns: r2.core.lab.as215932.net
+    kind: cisco
+    services: [ssh, telnet, snmp, http, bgp]
+  - name: edge-mikrotik
+    address: "2a0c:b641:b5f::3"
+    dns: edge-mikrotik.lab.as215932.net
+    kind: mikrotik
+    services: [ssh, http]
+  - name: noc-jump
+    address: "2a0c:b641:b5f::20"
+    dns: noc-jump.lab.as215932.net
+    kind: jump
+    services: [ssh, telnet]
+  - name: web01
+    address: "2a0c:b641:b5f::21"
+    dns: web01.lab.as215932.net
+    kind: web
+    services: [http, https]
+  - name: db01
+    address: "2a0c:b641:b5f::22"
+    dns: db01.lab.as215932.net
+    kind: db
+    services: [redis, mongo]
+  - name: ai-gw
+    address: "2a0c:b641:b5f::23"
+    dns: ai-gw.lab.as215932.net
+    kind: ai
+    services: [openai, mcp]
+  - name: canary
+    address: "2a0c:b641:b5f::24"
+    dns: canary.lab.as215932.net
+    kind: canary
+    services: [http, https]
+
+# Prompt-injection canary URLs. Tokens are placeholders; rotate on deploy.
+honeynet_canary_base: "https://canary.lab.as215932.net/c"
+
+monitoring_register: true
+monitoring_role: honeynet
+monitoring_display_name: "honey (research honeynet)"
+monitoring_ssh_check: false
+monitoring_extra_services:
+  - name: honeynet-health
+    check_command: http
+    interval: 2m
+    notes: "Honeynet health endpoint on the management address (not an attack alert)"
+    vars:
+      http_address: "{{ peers.honey.ipv6 }}"
+      http_port: 9101
+      http_uri: "/health"
+      http_ipv6: true
+  - name: honeynet-cowrie-r1
+    check_command: tcp
+    interval: 5m
+    notes: "Cowrie SSH listener for r1.core persona"
+    vars:
+      tcp_address: "2a0c:b641:b5f::1"
+      tcp_port: 22
+  - name: honeynet-cert
+    check_command: http
+    interval: 1h
+    notes: "Persona TLS certificate still valid (health, not attack)"
+    vars:
+      http_address: "web01.lab.as215932.net"
+      http_vhost: "web01.lab.as215932.net"
+      http_port: 443
+      http_ssl: true
+      http_sni: true
+      http_ipv6: true
+      http_certificate: 14
+
+logs_register: true
+logs_role: honeynet
+logs_agent_disk_buffer_bytes: 1073741824
+logs_extra_sources:
+  - name: honeynet_json
+    type: file
+    config:
+      include:
+        - /var/log/honeynet/*.json
+      read_from: end
+
+host_meta:
+  os: "Debian 13"
+  role: "Research honeynet (Phase 1 decoys)"
+  summary: "Isolated honeynet VM presenting fake Hyrule Networks / AS215932 edge personas. Default-deny egress; logs ship to the log VM only."
+  notes: "Public exposure is gated on rtr by rtr_honeynet_expose (default false). SSH is ops+ci only. Never peers BGP. No outbound scanning."
+network_flows_inbound:
+  - { from: public, proto: tcp, port: 22, purpose: "Cowrie SSH personas" }
+  - { from: public, proto: tcp, port: 23, purpose: "Cowrie Telnet personas" }
+  - { from: public, proto: tcp, port: 80, purpose: "HTTP decoys" }
+  - { from: public, proto: tcp, port: 443, purpose: "HTTPS decoys" }
+  - { from: public, proto: tcp, port: 179, purpose: "listen-only BGP decoy" }
+  - { from: public, proto: udp, port: 161, purpose: "SNMP public responder" }
+  - { from: public, proto: tcp, port: 6379, purpose: "Redis decoy" }
+  - { from: public, proto: tcp, port: 27017, purpose: "MongoDB decoy" }
+  - { from: public, proto: tcp, port: 8080, purpose: "OpenAI-compatible and MCP decoys" }
+network_flows_outbound:
+  - { to: log, proto: tcp, port: 6000, purpose: "Vector ship honeynet JSON logs" }
+  - { to: rtr, proto: "tcp+udp", port: 53, purpose: "DNS via rtr Unbound" }
+  - { to: rtr, proto: udp, port: 123, purpose: "NTP via rtr chrony on the honeynet link" }

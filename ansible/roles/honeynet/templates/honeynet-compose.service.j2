@@ -1,0 +1,16 @@
+# /etc/systemd/system/honeynet-compose.service — managed by roles/honeynet
+[Unit]
+Description=AS215932 honeynet Cowrie and Beelzebub containers
+After=docker.service network-online.target honeynet-persona-addrs.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory={{ honeynet_root }}
+ExecStart=/bin/sh -c 'if docker compose version >/dev/null 2>&1; then docker compose -f {{ honeynet_root }}/docker-compose.yml up -d; else docker-compose -f {{ honeynet_root }}/docker-compose.yml up -d; fi'
+ExecStop=/bin/sh -c 'if docker compose version >/dev/null 2>&1; then docker compose -f {{ honeynet_root }}/docker-compose.yml down; else docker-compose -f {{ honeynet_root }}/docker-compose.yml down; fi'
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target
