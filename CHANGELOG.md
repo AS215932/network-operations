@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `docs/runbooks/vault-agent-durable-auth.md`.
 
 ### Added
+- Phase 1 research honeynet: isolated `honey` VM, `2a0c:b641:b5f::/64`, rtr static route and containment, decoy services, 90-day Loki retention, and health-only monitoring. Public exposure stays off until the owner enables it.
 - Profile/README optimization pass: roadmap, architecture diagrams, screenshots, contributing guide, and changelog.
 
 ### Removed

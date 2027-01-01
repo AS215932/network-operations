@@ -49,6 +49,7 @@ BUILTIN_TOKENS = {"all", "public", "any"}
 CONSTANT_LABELS = {
     "infra_subnet": "infra subnet",
     "customer_subnet": "customer subnet",
+    "honeynet_subnet": "honeynet subnet",
     "vpn_clients_subnet": "vpn-clients",
     "vpn_transit_subnet": "vpn transit (rtr<->vpn)",
     "loop_docker_subnet": "loop Docker subnet",
@@ -72,6 +73,7 @@ SUBNET_ROWS = [
     ("loop_docker_subnet", "loop VM Docker bridge containers (routed GUA /64)"),
     ("wg_link_prefix", "WireGuard tunnel /127s (mesh links)"),
     ("customer_subnet", "Customer VM allocations (::c1 = ci-pr, the unprivileged PR runner)"),
+    ("honeynet_subnet", "Research honeynet (honey VM; isolated xenbr-honey)"),
     ("mgmt_v4", "Mgmt v4 (dom0 <-> XOA XAPI)"),
     ("legacy_infra_v4", "Legacy v4 DNAT targets on rtr"),
 ]

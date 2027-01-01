@@ -54,6 +54,11 @@ scrape_configs:
           site: ovh1
           role: overlay
       - targets:
+          - "[2a0c:b641:b5f::10]:9100"     # honey (research honeynet; health only)
+        labels:
+          site: ovh1
+          role: honeynet
+      - targets:
           - "[2001:41d0:304:300::7bfb]:9100" # ns2
         labels:
           site: ovh-gra11

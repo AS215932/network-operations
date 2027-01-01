@@ -80,6 +80,7 @@ class DriftDetectionTest(unittest.TestCase):
         # test must go with it.
         text = (REPO / "scripts/ci/check-drift.sh").read_text()
         self.assertIn("all:!ci-pr:!rtr-bsd", text)
+        self.assertIn(":!honey", text)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,10 @@
 # overlay (Tor relay / i2pd / Yggdrasil) is excluded for the same reason until
 # its VM is created and bootstrapped (docs/runbooks/overlay-build.md). REMOVE
 # `:!overlay` in the commit that first applies the overlay role.
+#
+# honey (research honeynet) is excluded until its VM exists
+# (docs/runbooks/honeynet.md). REMOVE `:!honey` in the commit that first
+# applies the honeynet role.
 
 set -uo pipefail
 
@@ -42,7 +46,7 @@ if [ "${#playbooks[@]}" -eq 0 ]; then
 fi
 
 # Monitoring must still reconcile retired-host tombstones on mon.
-limit="${CHECK_DRIFT_LIMIT:-all:!ci-pr:!rtr-bsd:!overlay}"
+limit="${CHECK_DRIFT_LIMIT:-all:!ci-pr:!rtr-bsd:!overlay:!honey}"
 
 mkdir -p "$logdir"
 status=0

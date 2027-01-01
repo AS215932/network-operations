@@ -1,0 +1,43 @@
+; /var/lib/knot/zones/0.0.0.0.f.5.b.0.1.4.6.b.c.0.a.2.ip6.arpa.zone
+; Deploy to: dns VM (2a0c:b641:b50:2::10)
+;
+; Reverse DNS (PTR) for the research honeynet /64 2a0c:b641:b5f::/64.
+; /64 = 16 nibbles. 2a0c:b641:0b5f:0000 reversed is
+; 0.0.0.0.f.5.b.0.1.4.6.b.c.0.a.2.ip6.arpa.
+;
+; Public visibility requires a RIPE reverse-domain delegation for this /64.
+; The existing delegation covers only 2a0c:b641:b50::/48.
+
+$ORIGIN 0.0.0.0.f.5.b.0.1.4.6.b.c.0.a.2.ip6.arpa.
+$TTL 3600
+
+@       IN  SOA   ns1.servify.network. admin.servify.network. (
+                  2027010101 ; serial
+                  3600       ; refresh
+                  900        ; retry
+                  604800     ; expire
+                  300 )      ; negative TTL
+
+@       IN  NS    ns1.servify.network.
+@       IN  NS    ns2.servify.network.
+
+; r1.core ::1
+1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0  IN  PTR  r1.core.lab.as215932.net.
+; r2.core ::2
+2.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0  IN  PTR  r2.core.lab.as215932.net.
+; edge-mikrotik ::3
+3.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0  IN  PTR  edge-mikrotik.lab.as215932.net.
+; honey management ::10
+0.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0  IN  PTR  honey.lab.as215932.net.
+; noc-jump ::20
+0.2.0.0.0.0.0.0.0.0.0.0.0.0.0.0  IN  PTR  noc-jump.lab.as215932.net.
+; web01 ::21
+1.2.0.0.0.0.0.0.0.0.0.0.0.0.0.0  IN  PTR  web01.lab.as215932.net.
+; db01 ::22
+2.2.0.0.0.0.0.0.0.0.0.0.0.0.0.0  IN  PTR  db01.lab.as215932.net.
+; ai-gw ::23
+3.2.0.0.0.0.0.0.0.0.0.0.0.0.0.0  IN  PTR  ai-gw.lab.as215932.net.
+; canary ::24
+4.2.0.0.0.0.0.0.0.0.0.0.0.0.0.0  IN  PTR  canary.lab.as215932.net.
+; rtr honeynet gateway ::fe
+e.f.0.0.0.0.0.0.0.0.0.0.0.0.0.0  IN  PTR  rtr-honey.lab.as215932.net.
