@@ -15,6 +15,12 @@ vpn_transit_v4: "10.0.1.0/24"
 # Routed GUA /64 for Docker bridge containers on the loop VM.
 loop_docker_subnet: "2a0c:b641:b50:f0::/64"
 customer_subnet: "2a0c:b641:b51::/48"
+# Research honeynet /64 carved from the unused top of the /44
+# (docs/deployment.md lists b52–b5f as future expansion). Rides inside the
+# announced /44 — no BGP more-specific. Verified unused in inventory/configs
+# on 2027-01-01.
+honeynet_subnet: "2a0c:b641:b5f::/64"
+honeynet_rtr_address: "2a0c:b641:b5f::fe"
 wg_link_prefix: "2a0c:b641:b50:ff00::/56"  # all wg /127s sit under this
 router_loopback_subnet: "2a0c:b641:b50::/64"
 mgmt_v4: "10.0.0.0/24"
@@ -34,6 +40,18 @@ customer_isolation_block_v4:
   - "{{ mgmt_v4 }}"
   - "{{ legacy_infra_v4 }}"
   - "{{ vpn_transit_v4 }}"
+
+# Honeynet isolation: packets sourced from the honeynet /64 must not reach
+# production, customer, overlay, or management ranges. Enforced on rtr by
+# destination prefix (VRF-safe), same pattern as customer isolation.
+honeynet_isolation_block_v6:
+  - "{{ infra_subnet }}"
+  - "{{ customer_subnet }}"
+  - "{{ router_loopback_subnet }}"
+  - "{{ wg_link_prefix }}"
+  - "{{ vpn_transit_subnet }}"
+  - "{{ vpn_clients_subnet }}"
+  - "{{ loop_docker_subnet }}"
 
 # --- Ops workstation (KPN home) ---
 # Live in cr1-* pf SSH allows and configs/knot.conf.j2 AXFR sources.
@@ -91,6 +109,9 @@ peers:
   # Key matches inventory_hostname (the monitoring template does
   # peers[inventory_hostname]); referenced via peers['ci-pr'] where needed.
   ci-pr:   { ipv6: "2a0c:b641:b51::c1" }
+  # honey — research honeynet VM. Management address only; persona addresses
+  # live in host_vars/honey.yml and are not SSH targets.
+  honey:   { ipv6: "2a0c:b641:b5f::10" }
   ns2:
     ipv4: "54.38.14.218"
     ipv6: "2001:41d0:304:300::7bfb"
@@ -187,6 +208,7 @@ ssh_users:
   rtr-bsd: root
   xoa: root
   overlay: kim      # no svag/root keys on overlay; dedicated kim operator user
+  honey: kim        # honeynet VM: kim operator only, no svag/root keys
   cr1-nl1: svag
   cr1-de1: svag
   cr1-ch1: svag

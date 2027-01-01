@@ -1,0 +1,12 @@
+# /etc/systemd/network/10-enX5.network — honeynet transit (overlay VRF)
+# Isolated Xen network xenbr-honey between rtr and the honey VM.
+# Address assigned by FRR (frr.conf): 2a0c:b641:b5f::fe/128.
+# The persona /64 2a0c:b641:b5f::/64 is routed via honey ::10, not connected.
+[Match]
+Name=enX5
+
+[Network]
+VRF=overlay
+LinkLocalAddressing=ipv6
+IPv6AcceptRA=false
+KeepConfiguration=static

@@ -59,6 +59,7 @@ create_network "xenbr-mgmt"    "Management (2a0c:b641:b50:0::/64) — XO, dom0"
 create_network "xenbr-transit" "Transit (2a0c:b641:b50:1::/64) — rtr <-> vpn"
 create_network "xenbr-infra"   "Infrastructure (2a0c:b641:b50:2::/64) — api, web, dns"
 create_network "xenbr-vm"      "Customer VMs (2a0c:b641:b51::/48) — tenant VMs"
+create_network "xenbr-honey"   "Research honeynet (2a0c:b641:b5f::/64) — isolated rtr <-> honey"
 
 # --- Assign dom0 IPv6 on management network ---
 echo ""

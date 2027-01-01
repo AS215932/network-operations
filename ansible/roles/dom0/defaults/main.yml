@@ -12,6 +12,8 @@ dom0_networks:
     description: "Infrastructure (2a0c:b641:b50:2::/64) — api, web, dns, etc."
   - name: xenbr-vm
     description: "Customer VMs (2a0c:b641:b51::/48) — tenant VMs"
+  - name: xenbr-honey
+    description: "Research honeynet (2a0c:b641:b5f::/64) — isolated rtr <-> honey"
 
 # dom0's own management address on xenbr-mgmt.
 dom0_mgmt_addr: "2a0c:b641:b50::1/64"

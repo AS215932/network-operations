@@ -124,6 +124,40 @@ table inet filter {
         ip6 saddr {{ customer_subnet }} ip6 daddr { {{ customer_isolation_block_v6 | join(', ') }} } counter drop comment "customer→infra/router v6 isolation"
         iifname enX3 ip6 daddr { {{ customer_isolation_block_v6 | join(', ') }} } counter drop comment "customer→infra/router v6 bridge isolation"
         iifname enX3 oifname { enX1, enX2, enX0 } counter drop comment "customer→infra/mgmt bridge isolation"
+
+        # --- Research honeynet (2a0c:b641:b5f::/64 on enX5 / xenbr-honey) ---
+        # Isolation is always on, even while public exposure is held. The
+        # allowlisted holes (log ship, DNS to rtr, NTP to rtr) are accepted
+        # BEFORE the prefix drops so a compromised honeypot cannot reach
+        # production, customer, overlay, or management ranges.
+        ip6 saddr {{ honeynet_subnet }} ip6 daddr {{ peers.log.ipv6 }} tcp dport 6000 counter accept comment "honeynet→log Vector ship"
+        ip6 saddr {{ honeynet_subnet }} ip6 daddr {{ peers.rtr.ipv6 }} tcp dport 53 counter accept comment "honeynet→rtr DNS (tcp)"
+        ip6 saddr {{ honeynet_subnet }} ip6 daddr {{ peers.rtr.ipv6 }} udp dport 53 counter accept comment "honeynet→rtr DNS (udp)"
+        ip6 saddr {{ honeynet_subnet }} ip6 daddr {{ honeynet_rtr_address }} udp dport 123 counter accept comment "honeynet→rtr NTP"
+        ip6 saddr {{ honeynet_subnet }} ip6 daddr { {{ honeynet_isolation_block_v6 | join(', ') }} } counter drop comment "honeynet→production v6 isolation"
+        iifname enX5 oifname { enX0, enX1, enX2, enX3 } counter drop comment "honeynet→infra/customer/mgmt/vpn bridge isolation"
+        # Default-deny remaining honeynet-sourced forwards (no internet egress).
+        ip6 saddr {{ honeynet_subnet }} counter drop comment "honeynet default-deny egress"
+{% if rtr_honeynet_expose | default(false) | bool %}
+
+        # Public exposure: rate-limit new inbound flows so the honeynet cannot
+        # become a traffic spike (Servperso §16.14). Management from ci/ops/mon
+        # is accepted first and is not subject to the public cap.
+        ip6 daddr {{ honeynet_subnet }} ip6 saddr {{ peers.ci.ipv6 }} counter accept comment "honeynet management SSH from ci"
+        ip6 daddr {{ honeynet_subnet }} ip6 saddr {{ peers.mon.ipv6 }} counter accept comment "honeynet monitoring from mon"
+        ip6 daddr {{ honeynet_subnet }} ip6 saddr {{ ops_prefix_v6 }} counter accept comment "honeynet operator SSH from ops-prefix"
+        ip6 daddr {{ honeynet_subnet }} ct state new limit rate over {{ rtr_honeynet_inbound_rate | default('40/second') }} burst {{ rtr_honeynet_inbound_burst | default('80 packets') }} counter drop comment "honeynet inbound over rate limit"
+        ip6 daddr {{ honeynet_subnet }} counter accept comment "honeynet public inbound (rate-limited)"
+{% else %}
+
+        # Exposure held (rtr_honeynet_expose: false) or kill switch: drop
+        # public and customer traffic toward the honeynet /64. Management
+        # from ci/ops/mon still reaches honey so the owner can recover.
+        ip6 daddr {{ honeynet_subnet }} ip6 saddr {{ peers.ci.ipv6 }} counter accept comment "honeynet management SSH from ci (exposure held)"
+        ip6 daddr {{ honeynet_subnet }} ip6 saddr {{ peers.mon.ipv6 }} counter accept comment "honeynet monitoring from mon (exposure held)"
+        ip6 daddr {{ honeynet_subnet }} ip6 saddr {{ ops_prefix_v6 }} counter accept comment "honeynet operator SSH from ops-prefix (exposure held)"
+        ip6 daddr {{ honeynet_subnet }} counter drop comment "honeynet exposure held / kill switch"
+{% endif %}
     }
 
     chain output {
